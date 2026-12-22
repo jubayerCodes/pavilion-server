@@ -3,7 +3,7 @@ import { env } from "./config/env";
 import { prisma } from "./config/prisma";
 
 const server = app.listen(env.PORT, () => {
-  console.log(`Pavilion API listening on http://localhost:${env.PORT} (${env.NODE_ENV})`);
+  console.log(`Pavilion API listening on ${env.PORT} (${env.NODE_ENV})`);
 });
 
 async function shutdown(signal: string) {

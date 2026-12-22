@@ -4,6 +4,16 @@ import { ZodError } from "zod";
 import { env } from "../config/env";
 import { AppError } from "../utils/AppError";
 
+function isOverlapConflict(err: unknown): boolean {
+  if (err instanceof Prisma.PrismaClientKnownRequestError) {
+    if (err.code === "P2010" || String(err.meta?.code) === "23P01") return true;
+  }
+  return (
+    err instanceof Error &&
+    (err.message.includes("no_overlapping_active_bookings") || err.message.includes("23P01"))
+  );
+}
+
 /** Central Express error handler returning { success: false, message, errors? }. */
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof AppError) {
@@ -22,7 +32,13 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
     });
   }
 
-  // PostgreSQL exclusion constraint violation (SQLSTATE 23P01) -> overlapping booking range
+  if (isOverlapConflict(err)) {
+    return res.status(409).json({
+      success: false,
+      message: "That time was just taken. Please pick another.",
+    });
+  }
+
   if (err instanceof Prisma.PrismaClientKnownRequestError) {
     if (err.code === "P2002") {
       return res.status(409).json({
@@ -36,25 +52,14 @@ export function errorHandler(err: unknown, _req: Request, res: Response, _next: 
         message: "Requested record was not found.",
       });
     }
-    if (err.code === "P2010" || String(err.meta?.code) === "23P01" || err.message.includes("no_overlapping_active_bookings")) {
-      return res.status(409).json({
-        success: false,
-        message: "That time was just taken. Please pick another.",
-      });
-    }
-  }
-
-  // Fallback check for raw PostgreSQL 23P01 exclusion violation message
-  if (err instanceof Error && (err.message.includes("no_overlapping_active_bookings") || err.message.includes("23P01"))) {
-    return res.status(409).json({
-      success: false,
-      message: "That time was just taken. Please pick another.",
-    });
   }
 
   console.error("Unhandled error:", err);
   return res.status(500).json({
     success: false,
-    message: env.NODE_ENV === "development" && err instanceof Error ? err.message : "Something went wrong. Please try again.",
+    message:
+      env.NODE_ENV === "development" && err instanceof Error
+        ? err.message
+        : "Something went wrong. Please try again.",
   });
 }

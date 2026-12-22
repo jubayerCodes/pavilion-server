@@ -1,0 +1,123 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  PLAYER
+  OWNER
+  ADMIN
+}
+
+enum BookingStatus {
+  PENDING
+  PAID
+  APPROVED
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  CANCELLED
+  REFUND_PENDING
+  REFUNDED
+  REFUND_FAILED
+}
+
+model User {
+  id           String   @id @default(cuid())
+  name         String
+  email        String   @unique
+  passwordHash String?
+  firebaseUid  String?  @unique
+  avatarUrl    String?
+  role         Role     @default(PLAYER)
+  isBlocked    Boolean  @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  turfs    Turf[]    @relation("OwnerTurfs")
+  bookings Booking[] @relation("PlayerBookings")
+  payments Payment[]
+}
+
+model Turf {
+  id           String   @id @default(cuid())
+  ownerId      String
+  owner        User     @relation("OwnerTurfs", fields: [ownerId], references: [id], onDelete: Cascade)
+  name         String
+  description  String
+  city         String
+  address      String
+  sportType    String
+  surface      String
+  pricePerHour Int
+  openHour     Int      @default(6)
+  closeHour    Int      @default(23)
+  amenities    String[]
+  imageUrl     String
+  images       String[] @default([])
+  isActive     Boolean  @default(true)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  bookings Booking[]
+
+  @@index([city, sportType])
+  @@index([ownerId])
+}
+
+model Booking {
+  id            String        @id @default(cuid())
+  turfId        String
+  turf          Turf          @relation(fields: [turfId], references: [id], onDelete: Cascade)
+  playerId      String
+  player        User          @relation("PlayerBookings", fields: [playerId], references: [id], onDelete: Cascade)
+  startsAt      DateTime      @db.Timestamptz(3)
+  endsAt        DateTime      @db.Timestamptz(3)
+  hours         Int
+  totalPrice    Int
+  status        BookingStatus @default(PENDING)
+  notes         String?
+  holdExpiresAt DateTime
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+
+  payment Payment?
+
+  @@index([playerId])
+  @@index([turfId, startsAt])
+}
+
+model Payment {
+  id             String        @id @default(cuid())
+  bookingId      String        @unique
+  booking        Booking       @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  userId         String
+  user           User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tranId         String        @unique
+  valId          String?
+  bankTranId     String?
+  amount         Int
+  currency       String        @default("BDT")
+  method         String?
+  status         PaymentStatus @default(PENDING)
+  refundRefId    String?
+  refundAmount   Int?
+  refundReason   String?
+  refundedAt     DateTime?
+  gatewayPayload Json?
+  paidAt         DateTime?
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime      @updatedAt
+
+  @@index([userId])
+  @@index([status])
+}

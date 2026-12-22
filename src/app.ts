@@ -6,6 +6,7 @@ import { env } from "./config/env";
 import { prisma } from "./config/prisma";
 import { errorHandler } from "./middlewares/errorHandler";
 import { authRoutes } from "./modules/auth/auth.routes";
+import { turfRoutes } from "./modules/turfs/turf.routes";
 import { asyncHandler } from "./utils/asyncHandler";
 import { sendSuccess } from "./utils/apiResponse";
 
@@ -36,6 +37,7 @@ app.get(
 
 // Feature modules (Modular MVC)
 app.use("/api/auth", authRoutes);
+app.use("/api/turfs", turfRoutes);
 
 // 404 fallback
 app.use((_req, res) => {

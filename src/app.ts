@@ -5,6 +5,7 @@ import helmet from "helmet";
 import { env } from "./config/env";
 import { prisma } from "./config/prisma";
 import { errorHandler } from "./middlewares/errorHandler";
+import { authRoutes } from "./modules/auth/auth.routes";
 import { asyncHandler } from "./utils/asyncHandler";
 import { sendSuccess } from "./utils/apiResponse";
 
@@ -33,7 +34,8 @@ app.get(
   }),
 );
 
-// Feature modules (auth, turfs, bookings, payments, users, stats) will mount under /api in M2–M5
+// Feature modules (Modular MVC)
+app.use("/api/auth", authRoutes);
 
 // 404 fallback
 app.use((_req, res) => {

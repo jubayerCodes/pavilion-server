@@ -8,7 +8,9 @@ import { errorHandler } from "./middlewares/errorHandler";
 import { authRoutes } from "./modules/auth/auth.routes";
 import { bookingRoutes } from "./modules/bookings/booking.routes";
 import { paymentRoutes } from "./modules/payments/payment.routes";
+import { statsRoutes } from "./modules/stats/stats.routes";
 import { turfRoutes } from "./modules/turfs/turf.routes";
+import { userRoutes } from "./modules/users/user.routes";
 import { asyncHandler } from "./utils/asyncHandler";
 import { sendError, sendSuccess } from "./utils/apiResponse";
 
@@ -46,6 +48,8 @@ app.use("/api/auth", authRoutes);
 app.use("/api/turfs", turfRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/payments", paymentRoutes);
+app.use("/api/users", userRoutes);
+app.use("/api/stats", statsRoutes);
 
 // 404 fallback
 app.use((_req, res) => {

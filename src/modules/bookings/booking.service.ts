@@ -2,6 +2,7 @@ import { BookingStatus, PaymentStatus, Prisma, Role } from "@prisma/client";
 import { prisma } from "../../config/prisma";
 import type { AuthenticatedUser } from "../../types/express";
 import { AppError } from "../../utils/AppError";
+import { passUtils } from "../../utils/pass";
 import { dhakaHourToDate, HOLD_DURATION_MINUTES, LEAD_TIME_MINUTES } from "../../utils/time";
 import { paymentService } from "../payments/payment.service";
 import { assertBookingTransition } from "./booking.stateMachine";
@@ -248,6 +249,109 @@ const deleteBooking = async (id: string, actor: AuthenticatedUser) => {
   return { id };
 };
 
+const PASS_INCLUDE = {
+  turf: {
+    select: {
+      id: true,
+      name: true,
+      city: true,
+      address: true,
+      sportType: true,
+      surface: true,
+      imageUrl: true,
+      ownerId: true,
+    },
+  },
+  player: { select: { id: true, name: true, email: true } },
+  payment: true,
+} as const;
+
+type PassBookingRow = Prisma.BookingGetPayload<{ include: typeof PASS_INCLUDE }>;
+
+const toEntryPassDto = (b: PassBookingRow, gateCode: string, signature: string) => ({
+  bookingId: b.id,
+  gateCode,
+  signature,
+  verifyPath: `/verify-pass/${b.id}?sig=${signature}`,
+  status: b.status,
+  startsAt: b.startsAt.toISOString(),
+  endsAt: b.endsAt.toISOString(),
+  hours: b.hours as 1 | 2 | 3,
+  totalPrice: b.totalPrice,
+  playerName: b.player.name,
+  playerEmail: b.player.email,
+  turf: {
+    id: b.turf.id,
+    name: b.turf.name,
+    city: b.turf.city,
+    address: b.turf.address,
+    sportType: b.turf.sportType,
+    surface: b.turf.surface,
+    imageUrl: b.turf.imageUrl,
+  },
+  payment: {
+    tranId: b.payment!.tranId,
+    amount: b.payment!.amount,
+    method: b.payment!.method ?? undefined,
+    status: b.payment!.status,
+    paidAt: b.payment!.paidAt?.toISOString(),
+  },
+});
+
+/** Issues a signed Entry Pass for a booking whose payment is cleared. */
+const getBookingPass = async (id: string, actor: AuthenticatedUser) => {
+  const booking = await prisma.booking.findUnique({ where: { id }, include: PASS_INCLUDE });
+  if (!booking) throw new AppError(404, "Booking not found.");
+
+  const isPlayer = booking.playerId === actor.id;
+  const isOwner = booking.turf.ownerId === actor.id;
+  const isAdmin = actor.role === Role.ADMIN;
+  if (!isPlayer && !isOwner && !isAdmin) {
+    throw new AppError(403, "You do not have permission to view this entry pass.");
+  }
+
+  if (!booking.payment || !passUtils.isPassEligible(booking.status, booking.payment.status)) {
+    throw new AppError(400, "Entry pass is only available once payment is cleared and the booking is active.");
+  }
+
+  const startsAtIso = booking.startsAt.toISOString();
+  const { signature, gateCode } = passUtils.signBookingPass(booking.id, booking.payment.tranId, startsAtIso);
+  return toEntryPassDto(booking, gateCode, signature);
+};
+
+/** Public gate-door verification endpoint: validates HMAC signature and live booking/payment status. */
+const verifyBookingPass = async (id: string, sig: string) => {
+  const booking = await prisma.booking.findUnique({ where: { id }, include: PASS_INCLUDE });
+  if (!booking || !booking.payment) {
+    return { valid: false, reason: "No paid booking found for this pass.", pass: null };
+  }
+
+  const startsAtIso = booking.startsAt.toISOString();
+  const isAuthentic = passUtils.verifyBookingPassSignature(booking.id, booking.payment.tranId, startsAtIso, sig);
+  if (!isAuthentic) {
+    return { valid: false, reason: "Invalid or tampered pass signature.", pass: null };
+  }
+
+  const { signature, gateCode } = passUtils.signBookingPass(booking.id, booking.payment.tranId, startsAtIso);
+  const pass = toEntryPassDto(booking, gateCode, signature);
+
+  if (booking.status === BookingStatus.CANCELLED) {
+    return { valid: false, reason: "This booking was cancelled and is no longer valid for entry.", pass };
+  }
+  if (booking.payment.status !== PaymentStatus.PAID) {
+    return { valid: false, reason: "Payment is not cleared (refunded or unpaid).", pass };
+  }
+
+  const reason =
+    booking.status === BookingStatus.APPROVED
+      ? "Confirmed match entry pass."
+      : booking.status === BookingStatus.COMPLETED
+        ? "Verified match pass (session completed)."
+        : "Payment cleared — awaiting turf owner approval.";
+
+  return { valid: true, reason, pass };
+};
+
 export const bookingService = {
   createBooking,
   getBookingById,
@@ -257,4 +361,6 @@ export const bookingService = {
   updateBookingNotes,
   transitionBookingStatus,
   deleteBooking,
+  getBookingPass,
+  verifyBookingPass,
 };

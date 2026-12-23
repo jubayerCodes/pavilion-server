@@ -14,6 +14,9 @@ import {
 
 export const bookingRoutes = Router();
 
+// Public gate-door pass verification (HMAC-SHA256 verified, no login required for gate staff)
+bookingRoutes.get("/:id/verify-pass", validate({ params: bookingIdParamSchema }), bookingController.verifyPass);
+
 bookingRoutes.use(authenticate);
 
 bookingRoutes.post("/", validate({ body: createBookingSchema }), bookingController.create);
@@ -26,6 +29,7 @@ bookingRoutes.get(
   bookingController.listAll,
 );
 
+bookingRoutes.get("/:id/pass", validate({ params: bookingIdParamSchema }), bookingController.getPass);
 bookingRoutes.get("/:id", validate({ params: bookingIdParamSchema }), bookingController.getById);
 bookingRoutes.patch(
   "/:id",

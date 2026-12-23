@@ -45,6 +45,21 @@ const remove = asyncHandler(async (req: Request, res: Response) => {
   return sendSuccess(res, { statusCode: 200, message: "Booking deleted successfully", data: result });
 });
 
+const getPass = asyncHandler(async (req: Request, res: Response) => {
+  const pass = await bookingService.getBookingPass(String(req.params.id), req.user!);
+  return sendSuccess(res, { statusCode: 200, message: "Entry pass fetched successfully", data: pass });
+});
+
+const verifyPass = asyncHandler(async (req: Request, res: Response) => {
+  const sig = typeof req.query.sig === "string" ? req.query.sig : "";
+  const result = await bookingService.verifyBookingPass(String(req.params.id), sig);
+  return sendSuccess(res, {
+    statusCode: 200,
+    message: result.valid ? "Entry pass is authentic and valid" : "Entry pass verification failed",
+    data: result,
+  });
+});
+
 export const bookingController = {
   create,
   getById,
@@ -54,4 +69,6 @@ export const bookingController = {
   updateNotes,
   updateStatus,
   remove,
+  getPass,
+  verifyPass,
 };

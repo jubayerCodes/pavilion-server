@@ -36,6 +36,9 @@ const envSchema = z.object({
   SSL_VALIDATION_API: z.string().url().optional(),
   SSL_IPN_URL: z.string().url().optional(),
   SSL_REFUND_API: z.string().url().optional(),
+  SSL_SUCCESS_PATH: z.string().regex(/^\//, "Must start with /").default("/api/payments/success"),
+  SSL_FAIL_PATH: z.string().regex(/^\//, "Must start with /").default("/api/payments/fail"),
+  SSL_CANCEL_PATH: z.string().regex(/^\//, "Must start with /").default("/api/payments/cancel"),
 });
 
 const parsed = envSchema.safeParse(process.env);

@@ -8,10 +8,7 @@ import { initPaymentSchema, paymentIdParamSchema, tranIdParamSchema } from "./pa
 
 export const paymentRoutes = Router();
 
-// Public SSLCommerz callbacks (never rely on user cookies; verified via SSLCommerz Validation API)
-paymentRoutes.post("/success", paymentController.handleSuccess);
-paymentRoutes.post("/fail", paymentController.handleFail);
-paymentRoutes.post("/cancel", paymentController.handleCancel);
+// Public SSLCommerz IPN callback (success/fail/cancel are registered in app.ts from env paths)
 paymentRoutes.post("/ipn", paymentController.handleIpn);
 
 // Authenticated payment endpoints

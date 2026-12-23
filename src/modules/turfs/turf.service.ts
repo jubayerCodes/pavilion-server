@@ -3,7 +3,7 @@ import { prisma } from "../../config/prisma";
 import type { AuthenticatedUser } from "../../types/express";
 import { AppError } from "../../utils/AppError";
 import { dhakaDayBounds, dhakaHourToDate, LEAD_TIME_MINUTES, todayInDhaka } from "../../utils/time";
-import type { CreateTurfInput, ListTurfsQuery, UpdateTurfInput } from "./turf.validation";
+import { AMENITIES, CITIES, SPORT_TYPES, type CreateTurfInput, type ListTurfsQuery, type UpdateTurfInput } from "./turf.validation";
 
 const TURF_INCLUDE = {
   owner: { select: { id: true, name: true } },
@@ -53,8 +53,8 @@ const queryTurfs = async (query: ListTurfsQuery, onlyActive: boolean) => {
   const where: Prisma.TurfWhereInput = {};
 
   if (onlyActive) where.isActive = true;
-  if (query.city && query.city !== "all") where.city = { equals: query.city, mode: "insensitive" };
-  if (query.sport && query.sport !== "all") where.sportType = { equals: query.sport, mode: "insensitive" };
+  if (query.city) where.city = query.city;
+  if (query.sport) where.sportType = query.sport;
 
   if (query.search) {
     where.OR = [
@@ -91,6 +91,22 @@ const queryTurfs = async (query: ListTurfsQuery, onlyActive: boolean) => {
       total,
       totalPages: Math.max(1, Math.ceil(total / query.limit)),
     },
+  };
+};
+
+const getTurfMeta = async () => {
+  const activeCityRows = await prisma.turf.findMany({
+    where: { isActive: true },
+    distinct: ["city"],
+    select: { city: true },
+    orderBy: { city: "asc" },
+  });
+
+  return {
+    cities: [...CITIES],
+    activeCities: activeCityRows.map((row) => row.city),
+    sports: [...SPORT_TYPES],
+    amenities: [...AMENITIES],
   };
 };
 
@@ -246,6 +262,7 @@ const deleteTurf = async (id: string, actor: AuthenticatedUser) => {
 };
 
 export const turfService = {
+  getTurfMeta,
   listPublicTurfs,
   listAllTurfsForAdmin,
   listMyTurfs,

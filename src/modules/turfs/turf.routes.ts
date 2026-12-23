@@ -14,8 +14,9 @@ import {
 
 export const turfRoutes = Router();
 
-// Public discovery
+// Public discovery & canonical filter options
 turfRoutes.get("/", validate({ query: listTurfsQuerySchema }), turfController.listPublic);
+turfRoutes.get("/meta", turfController.getMeta);
 
 // Protected collection routes (declared before /:id so Express never treats them as an ID)
 turfRoutes.get("/mine", authenticate, authorize(Role.OWNER, Role.ADMIN), turfController.listMine);

@@ -1,6 +1,28 @@
+import { SportType } from "@prisma/client";
 import { z } from "zod";
+import { BD_CITIES } from "../../utils/bdCities";
 
-export const SPORT_TYPES = ["Football", "Cricket", "Futsal", "Badminton", "Tennis"] as const;
+export const SPORT_TYPES = Object.values(SportType) as [SportType, ...SportType[]];
+export const CITIES = BD_CITIES;
+export const AMENITIES = [
+  "Floodlights",
+  "Parking",
+  "Washroom",
+  "Changing room",
+  "Drinking water",
+  "Cafeteria",
+  "First aid",
+  "Wi-Fi",
+] as const;
+
+const normalizeOptionalEnum = <T extends string>(allowed: readonly T[]) =>
+  z.preprocess((val) => {
+    if (typeof val !== "string") return undefined;
+    const trimmed = val.trim();
+    if (!trimmed || trimmed.toLowerCase() === "all") return undefined;
+    const match = allowed.find((item) => item.toLowerCase() === trimmed.toLowerCase());
+    return match ?? trimmed;
+  }, z.enum(allowed as [T, ...T[]]).optional());
 
 export const turfIdParamSchema = z.object({
   id: z.string().min(1, "Turf ID is required"),
@@ -15,8 +37,8 @@ export const slotsQuerySchema = z.object({
 
 export const listTurfsQuerySchema = z.object({
   search: z.string().trim().optional(),
-  city: z.string().trim().optional(),
-  sport: z.string().trim().optional(),
+  city: normalizeOptionalEnum(CITIES),
+  sport: normalizeOptionalEnum(SPORT_TYPES),
   minPrice: z.coerce.number().int().nonnegative().optional(),
   maxPrice: z.coerce.number().int().positive().optional(),
   sort: z.enum(["newest", "price_asc", "price_desc", "name"]).default("newest"),
@@ -27,9 +49,9 @@ export const listTurfsQuerySchema = z.object({
 const baseTurfFields = {
   name: z.string().trim().min(3, "Turf name must be at least 3 characters").max(100),
   description: z.string().trim().min(10, "Description must be at least 10 characters").max(1500),
-  city: z.string().trim().min(2, "City is required").max(60),
+  city: z.enum(CITIES, { message: "Please select a supported city" }),
   address: z.string().trim().min(4, "Street address is required").max(200),
-  sportType: z.enum(SPORT_TYPES),
+  sportType: z.nativeEnum(SportType, { message: "Please select a supported sport" }),
   surface: z.string().trim().min(2, "Surface is required").max(60),
   pricePerHour: z.coerce.number().int().min(100, "Price must be at least ৳100").max(100000),
   openHour: z.coerce.number().int().min(0).max(23),

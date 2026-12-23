@@ -22,9 +22,12 @@ const envSchema = z.object({
   FIREBASE_PROJECT_ID: z.string().optional(),
   FIREBASE_CLIENT_EMAIL: z.string().optional(),
   FIREBASE_PRIVATE_KEY: z.string().optional(),
-  SSLCOMMERZ_STORE_ID: z.string().optional(),
-  SSLCOMMERZ_STORE_PASSWORD: z.string().optional(),
-  SSLCOMMERZ_IS_LIVE: z.string().default("false"),
+  SSL_STORE_ID: z.string().optional(),
+  SSL_STORE_PASS: z.string().optional(),
+  SSL_PAYMENT_API: z.string().url().optional(),
+  SSL_VALIDATION_API: z.string().url().optional(),
+  SSL_IPN_URL: z.string().url().optional(),
+  SSL_REFUND_API: z.string().url().optional(),
 });
 
 const parsed = envSchema.safeParse(process.env);

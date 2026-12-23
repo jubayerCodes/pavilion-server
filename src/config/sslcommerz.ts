@@ -1,17 +1,24 @@
 import { env } from "./env";
 import { AppError } from "../utils/AppError";
 
-const isLive = () => env.SSLCOMMERZ_IS_LIVE.toLowerCase() === "true";
-
-const baseUrl = () => (isLive() ? "https://securepay.sslcommerz.com" : "https://sandbox.sslcommerz.com");
-
-const getCredentials = () => {
-  if (!env.SSLCOMMERZ_STORE_ID || !env.SSLCOMMERZ_STORE_PASSWORD) {
-    throw new AppError(503, "SSLCommerz sandbox credentials are not configured on the server yet.");
+const getConfig = () => {
+  if (!env.SSL_STORE_ID || !env.SSL_STORE_PASS || !env.SSL_PAYMENT_API || !env.SSL_VALIDATION_API) {
+    throw new AppError(
+      503,
+      "SSLCommerz is not configured. Set SSL_STORE_ID, SSL_STORE_PASS, SSL_PAYMENT_API, and SSL_VALIDATION_API in .env.",
+    );
   }
+
+  const refundApi =
+    env.SSL_REFUND_API || new URL("/validator/api/merchantTransIDvalidationAPI.php", env.SSL_VALIDATION_API).toString();
+
   return {
-    store_id: env.SSLCOMMERZ_STORE_ID,
-    store_passwd: env.SSLCOMMERZ_STORE_PASSWORD,
+    store_id: env.SSL_STORE_ID,
+    store_passwd: env.SSL_STORE_PASS,
+    paymentApi: env.SSL_PAYMENT_API,
+    validationApi: env.SSL_VALIDATION_API,
+    refundApi,
+    ipnUrl: env.SSL_IPN_URL || `${env.SERVER_URL}/api/payments/ipn`,
   };
 };
 
@@ -44,18 +51,19 @@ export interface SslcRefundResponse {
   [key: string]: unknown;
 }
 
-/** Initiates an SSLCommerz hosted checkout session and returns GatewayPageURL. */
+/** Initiates an SSLCommerz hosted checkout session using env-configured endpoints. */
 const initSession = async (params: SslcInitParams): Promise<{ gatewayUrl: string; sessionKey?: string }> => {
-  const creds = getCredentials();
+  const cfg = getConfig();
   const body = new URLSearchParams({
-    ...creds,
+    store_id: cfg.store_id,
+    store_passwd: cfg.store_passwd,
     total_amount: String(params.amount),
     currency: "BDT",
     tran_id: params.tranId,
     success_url: `${env.SERVER_URL}/api/payments/success`,
     fail_url: `${env.SERVER_URL}/api/payments/fail`,
     cancel_url: `${env.SERVER_URL}/api/payments/cancel`,
-    ipn_url: `${env.SERVER_URL}/api/payments/ipn`,
+    ipn_url: cfg.ipnUrl,
     shipping_method: "NO",
     product_name: params.productName,
     product_category: "Sports Turf Booking",
@@ -70,7 +78,7 @@ const initSession = async (params: SslcInitParams): Promise<{ gatewayUrl: string
 
   let res: Response;
   try {
-    res = await fetch(`${baseUrl()}/gwprocess/v4/api.php`, {
+    res = await fetch(cfg.paymentApi, {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: body.toString(),
@@ -93,19 +101,19 @@ const initSession = async (params: SslcInitParams): Promise<{ gatewayUrl: string
   return { gatewayUrl: data.GatewayPageURL, sessionKey: data.sessionkey };
 };
 
-/** Server-to-server transaction verification via SSLCommerz Validation API (never trust browser redirects). */
+/** Server-to-server transaction verification via env.SSL_VALIDATION_API (never trust browser redirects). */
 const validateTransaction = async (valId: string): Promise<SslcValidationResponse> => {
-  const creds = getCredentials();
+  const cfg = getConfig();
   const qs = new URLSearchParams({
     val_id: valId,
-    store_id: creds.store_id,
-    store_passwd: creds.store_passwd,
+    store_id: cfg.store_id,
+    store_passwd: cfg.store_passwd,
     format: "json",
   });
 
   let res: Response;
   try {
-    res = await fetch(`${baseUrl()}/validator/api/validationserverAPI.php?${qs.toString()}`);
+    res = await fetch(`${cfg.validationApi}?${qs.toString()}`);
   } catch {
     throw new AppError(502, "Could not verify transaction with SSLCommerz.");
   }
@@ -124,18 +132,18 @@ const initiateRefund = async (params: {
   refundRemarks: string;
   refeId: string;
 }): Promise<SslcRefundResponse> => {
-  const creds = getCredentials();
+  const cfg = getConfig();
   const qs = new URLSearchParams({
     bank_tran_id: params.bankTranId,
     refund_amount: String(params.refundAmount),
     refund_remarks: params.refundRemarks,
     refe_id: params.refeId,
-    store_id: creds.store_id,
-    store_passwd: creds.store_passwd,
+    store_id: cfg.store_id,
+    store_passwd: cfg.store_passwd,
     format: "json",
   });
 
-  const res = await fetch(`${baseUrl()}/validator/api/merchantTransIDvalidationAPI.php?${qs.toString()}`);
+  const res = await fetch(`${cfg.refundApi}?${qs.toString()}`);
   const data = (await res.json().catch(() => null)) as SslcRefundResponse | null;
   if (!res.ok || !data) {
     throw new Error("SSLCommerz refund API returned an invalid response.");
@@ -145,17 +153,17 @@ const initiateRefund = async (params: {
 
 /** Queries current status of a previously initiated refund (on-demand, no cron job). */
 const queryRefundStatus = async (refundRefId: string): Promise<SslcRefundResponse | null> => {
-  if (!env.SSLCOMMERZ_STORE_ID || !env.SSLCOMMERZ_STORE_PASSWORD) return null;
-  const creds = getCredentials();
+  if (!env.SSL_STORE_ID || !env.SSL_STORE_PASS || !env.SSL_VALIDATION_API) return null;
+  const cfg = getConfig();
   const qs = new URLSearchParams({
     refund_ref_id: refundRefId,
-    store_id: creds.store_id,
-    store_passwd: creds.store_passwd,
+    store_id: cfg.store_id,
+    store_passwd: cfg.store_passwd,
     format: "json",
   });
 
   try {
-    const res = await fetch(`${baseUrl()}/validator/api/merchantTransIDvalidationAPI.php?${qs.toString()}`);
+    const res = await fetch(`${cfg.refundApi}?${qs.toString()}`);
     if (!res.ok) return null;
     return (await res.json().catch(() => null)) as SslcRefundResponse | null;
   } catch {

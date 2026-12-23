@@ -2,9 +2,28 @@
 
 Backend REST API for **Pavilion**, a multi-sport turf and arena booking platform. Built with **Node.js**, **Express 5**, **TypeScript**, **PostgreSQL**, and **Prisma**, structured in a **Modular MVC** architecture with database-level overlap protection, dual-cookie JWT authentication, Firebase Admin Google verification, and environment-driven **SSLCommerz** payments and automated refunds.
 
-- **Live Backend API (Render):** `https://pavilion-server.onrender.com` *(update with your live Render URL after deploy)*
-- **Live Frontend (Vercel):** `https://pavilion-client.vercel.app` *(update with your live Vercel URL after deploy)*
+- **Live Backend API (Render):** https://pavilion-server-94tr.onrender.com
+- **Live Frontend (Vercel):** https://pavilion-client.vercel.app
 - **Frontend Repository:** https://github.com/jubayerCodes/pavilion-client
+
+---
+
+## The Problem
+
+Sports turf booking in Bangladesh commonly relies on phone calls, manual registers, and screenshot-based payments—causing overlapping double bookings, stale availability, and slow manual refunds. Pavilion's API solves this with PostgreSQL range-overlap enforcement, server-side SSLCommerz transaction verification, automated two-phase refunds, and cryptographically signed match entry passes.
+
+## Roles & Core Features
+
+- **Player (`PLAYER`):** Browse/filter/sort/paginate turfs, inspect live hourly slots, hold 1–3 consecutive hours (10-min hold, 30-min lead time), pay via SSLCommerz, download PNG Entry Passes & PDF receipts, and cancel eligible bookings.
+- **Turf Owner (`OWNER`):** Full CRUD on own turfs (ownership-checked, multi-image gallery), approve/decline/complete bookings for own turfs, and view real-time 14-day revenue stats.
+- **Admin (`ADMIN`):** Platform-wide KPIs & charts, user management (search, change role, block/unblock with self-action protection and instant lockout), full turf/booking/payment oversight, and idempotent refund retries.
+
+## Tech Stack
+
+- **Runtime & Framework:** Node.js, Express 5, TypeScript
+- **Database & ORM:** PostgreSQL (Neon), Prisma 6 (`btree_gist` exclusion constraint)
+- **Auth & Security:** Dual `httpOnly` JWT cookies, Firebase Admin SDK (Google Sign-In), bcryptjs, Helmet, CORS, Zod, express-rate-limit
+- **Payments & Passes:** Env-driven SSLCommerz (init, server-side Validation API, IPN, Refund API), HMAC-SHA256 signed Entry Passes (`crypto.timingSafeEqual`)
 
 ---
 
@@ -29,6 +48,7 @@ src/
 │   ├── AppError.ts
 │   ├── asyncHandler.ts
 │   ├── jwt.ts                # DRY config-driven dual-cookie JWT sign/verify/set/clear
+│   ├── pass.ts               # HMAC-SHA256 Entry Pass signing & timing-safe gate verification
 │   ├── time.ts               # Asia/Dhaka (+06:00) slot & 14-day revenue series helpers
 │   └── bdCities.ts           # Bangladesh city metadata
 └── modules/
@@ -97,7 +117,7 @@ All responses use a uniform envelope:
 | **Health** | `GET /api/health` | Public |
 | **Auth** | `POST /auth/register`, `POST /auth/login`, `POST /auth/google`, `POST /auth/refresh`, `POST /auth/logout`, `GET /auth/me`, `PATCH /auth/profile` | Public / Authenticated |
 | **Turfs** | `GET /turfs` (search/filter/sort/pagination), `GET /turfs/meta`, `GET /turfs/:id`, `GET /turfs/:id/slots?date=`, `GET /turfs/mine`, `GET /turfs/admin/all`, `POST /turfs`, `PATCH /turfs/:id`, `DELETE /turfs/:id` | Public read; `OWNER`/`ADMIN` write (ownership checked) |
-| **Bookings** | `POST /bookings`, `GET /bookings/me`, `GET /bookings/owner`, `GET /bookings` (admin), `GET /bookings/:id`, `PATCH /bookings/:id` (notes), `PATCH /bookings/:id/status`, `DELETE /bookings/:id` | Authenticated + Role & Ownership checked |
+| **Bookings** | `POST /bookings`, `GET /bookings/me`, `GET /bookings/owner`, `GET /bookings` (admin), `GET /bookings/:id`, `GET /bookings/:id/pass`, `GET /bookings/:id/verify-pass?sig=`, `PATCH /bookings/:id` (notes), `PATCH /bookings/:id/status`, `DELETE /bookings/:id` | Authenticated + Role & Ownership checked (`verify-pass` public, HMAC-verified) |
 | **Payments** | `POST /payments/init`, `POST /payments/success\|fail\|cancel\|ipn`, `GET /payments/status/:tranId`, `GET /payments/me`, `GET /payments` (admin), `POST /payments/:id/retry-refund` (admin) | Gateway callbacks public (server-verified); ledger protected |
 | **Users** | `GET /users`, `PATCH /users/:id/role`, `PATCH /users/:id/block` | `ADMIN` only (self-action blocked with `400`) |
 | **Stats** | `GET /stats/player`, `GET /stats/owner`, `GET /stats/admin` | Role-matched (`PLAYER`/`OWNER`/`ADMIN`) |

@@ -6,8 +6,16 @@ dotenv.config();
 const envSchema = z.object({
   PORT: z.coerce.number().int().positive().default(5000),
   NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-  CLIENT_URL: z.string().url().default("http://localhost:3000"),
-  SERVER_URL: z.string().url().default("http://localhost:5000"),
+  CLIENT_URL: z
+    .string()
+    .url()
+    .default("http://localhost:3000")
+    .transform((u) => u.replace(/\/+$/, "")),
+  SERVER_URL: z
+    .string()
+    .url()
+    .default("http://localhost:5000")
+    .transform((u) => u.replace(/\/+$/, "")),
   DATABASE_URL: z.string().min(1, "DATABASE_URL is required"),
   JWT_SECRET: z.string().min(16, "JWT_SECRET must be at least 16 characters").default("dev-only-change-me-in-production"),
   JWT_REFRESH_SECRET: z.string().min(16).optional(),

@@ -6,9 +6,11 @@ import { env } from "./config/env";
 import { prisma } from "./config/prisma";
 import { errorHandler } from "./middlewares/errorHandler";
 import { authRoutes } from "./modules/auth/auth.routes";
+import { bookingRoutes } from "./modules/bookings/booking.routes";
+import { paymentRoutes } from "./modules/payments/payment.routes";
 import { turfRoutes } from "./modules/turfs/turf.routes";
 import { asyncHandler } from "./utils/asyncHandler";
-import { sendSuccess } from "./utils/apiResponse";
+import { sendError, sendSuccess } from "./utils/apiResponse";
 
 export const app = express();
 
@@ -31,17 +33,23 @@ app.get(
   "/api/health",
   asyncHandler(async (_req, res) => {
     await prisma.$queryRaw`SELECT 1`;
-    return sendSuccess(res, { status: "ok", database: "connected" });
+    return sendSuccess(res, {
+      statusCode: 200,
+      message: "Pavilion API is healthy",
+      data: { status: "ok", database: "connected" },
+    });
   }),
 );
 
 // Feature modules (Modular MVC)
 app.use("/api/auth", authRoutes);
 app.use("/api/turfs", turfRoutes);
+app.use("/api/bookings", bookingRoutes);
+app.use("/api/payments", paymentRoutes);
 
 // 404 fallback
 app.use((_req, res) => {
-  res.status(404).json({ success: false, message: "Route not found" });
+  return sendError(res, { statusCode: 404, message: "Route not found" });
 });
 
 app.use(errorHandler);

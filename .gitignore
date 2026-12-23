@@ -54,3 +54,6 @@ build/
 # Prisma: keep schema and migrations, ignore local SQLite/dev artifacts
 prisma/*.db
 prisma/*.db-journal
+
+# Graphify local knowledge graph outputs
+graphify-out/

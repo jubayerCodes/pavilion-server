@@ -31,6 +31,14 @@ enum PaymentStatus {
   REFUND_FAILED
 }
 
+enum SportType {
+  Football
+  Cricket
+  Futsal
+  Badminton
+  Tennis
+}
+
 model User {
   id           String   @id @default(cuid())
   name         String
@@ -56,7 +64,7 @@ model Turf {
   description  String
   city         String
   address      String
-  sportType    String
+  sportType    SportType
   surface      String
   pricePerHour Int
   openHour     Int      @default(6)

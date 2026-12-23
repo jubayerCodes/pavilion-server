@@ -27,3 +27,33 @@ export const todayInDhaka = (): string => {
   const shifted = new Date(Date.now() + DHAKA_OFFSET_HOURS * HOUR_MS);
   return shifted.toISOString().slice(0, 10);
 };
+
+/** Formats any Date as an Asia/Dhaka calendar key ("YYYY-MM-DD"). */
+export const toDhakaDateKey = (date: Date): string => {
+  const shifted = new Date(date.getTime() + DHAKA_OFFSET_HOURS * HOUR_MS);
+  return shifted.toISOString().slice(0, 10);
+};
+
+/** Returns the UTC start timestamp of the current Asia/Dhaka calendar month. */
+export const startOfDhakaMonth = (): Date => {
+  const [year, month] = todayInDhaka().split("-");
+  return new Date(`${year}-${month}-01T00:00:00+06:00`);
+};
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Builds the last `days` Asia/Dhaka calendar days (oldest → today) with ISO keys and short labels ("Dec 23"). */
+export const lastNDhakaDays = (days: number): { key: string; label: string; startUtc: Date }[] => {
+  const todayStr = todayInDhaka();
+  const todayStart = new Date(`${todayStr}T00:00:00+06:00`);
+  const result: { key: string; label: string; startUtc: Date }[] = [];
+
+  for (let i = days - 1; i >= 0; i--) {
+    const startUtc = new Date(todayStart.getTime() - i * DAY_MS);
+    const key = toDhakaDateKey(startUtc);
+    const [, m, d] = key.split("-");
+    const label = `${SHORT_MONTHS[Number(m) - 1]} ${Number(d)}`;
+    result.push({ key, label, startUtc });
+  }
+  return result;
+};
